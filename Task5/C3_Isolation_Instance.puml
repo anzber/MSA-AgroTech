@@ -1,0 +1,39 @@
+@startuml C3_Isolation_Instance
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title C3 — Вариант изоляции 3 (инстансы): компоненты изолированного инстанса тенанта
+
+' ==== Инстанс тенанта A ====
+System_Boundary(instA, "Инстанс клиента A") {
+    Container(appA, "Сервисы тенанта A", "Go / Python", "Изолированное развёртывание приложений") {
+        Component(gwA, "API-шлюз", "Компонент", "Приём запросов только для тенанта A")
+        Component(svcA, "Сервисы", "Компоненты", "Синхронизация, метрики, оповещения")
+        Component(cfgA, "Конфигурация", "Компонент", "Конфигурации ферм и агентов тенанта A")
+    }
+    ContainerDb(dbA, "БД тенанта A", "PostgreSQL", "Собственный инстанс БД")
+}
+
+' ==== Инстанс тенанта B ====
+System_Boundary(instB, "Инстанс клиента B") {
+    Container(appB, "Сервисы тенанта B", "Go / Python", "Изолированное развёртывание приложений") {
+        Component(gwB, "API-шлюз", "Компонент", "Приём запросов только для тенанта B")
+        Component(svcB, "Сервисы", "Компоненты", "Синхронизация, метрики, оповещения")
+        Component(cfgB, "Конфигурация", "Компонент", "Конфигурации ферм и агентов тенанта B")
+    }
+    ContainerDb(dbB, "БД тенанта B", "PostgreSQL", "Собственный инстанс БД")
+}
+
+System_Ext(agentA, "Ферм-агенты клиента A", "Синхронизация")
+System_Ext(agentB, "Ферм-агенты клиента B", "Синхронизация")
+
+Rel(agentA, gwA, "Синхронизация", "tenant=A")
+Rel(gwA, svcA, "Маршрутизация")
+Rel(svcA, cfgA, "Конфигурации")
+Rel(svcA, dbA, "SQL")
+
+Rel(agentB, gwB, "Синхронизация", "tenant=B")
+Rel(gwB, svcB, "Маршрутизация")
+Rel(svcB, cfgB, "Конфигурации")
+Rel(svcB, dbB, "SQL")
+
+@enduml

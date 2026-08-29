@@ -1,0 +1,20 @@
+@startuml C2_Isolation_Schema
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title C2 — Вариант изоляции 1: на уровне схем БД (общая БД, отдельная схема на тенанта)
+
+' ==== Тенанты (клиенты) ====
+System_Ext(agentA, "Ферм-агенты клиента A", "Синхронизация с платформой, контекст тенанта A")
+System_Ext(agentB, "Ферм-агенты клиента B", "Синхронизация с платформой, контекст тенанта B")
+
+' ==== Общая платформа ====
+System_Boundary(platform, "SaaS-платформа (единый инстанс приложений)") {
+    Container(app, "Мультитенантные сервисы", "Go / Python", "API Gateway/Auth (тенант-контекст), синхронизация, метрики, биллинг")
+    ContainerDb(db, "Общая БД", "PostgreSQL", "Один инстанс, одна БД; схема на каждого тенанта: schema_A, schema_B, ...")
+}
+
+Rel(agentA, app, "Синхронизация", "tenant=A")
+Rel(agentB, app, "Синхронизация", "tenant=B")
+Rel(app, db, "SQL с привязкой к схеме тенанта", "schema_A / schema_B")
+
+@enduml

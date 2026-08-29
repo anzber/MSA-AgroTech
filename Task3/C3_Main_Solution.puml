@@ -1,0 +1,35 @@
+@startuml C3_Main_Solution
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Компонентная диаграмма (C3) — «Сервис видеоаналитики» ферм-агента\nОсновное решение (обработка на edge)
+
+Person(operator, "Оператор фермы", "Получает оповещения на месте")
+System_Ext(cameras, "Камеры (разные производители)", "RTSP/ONVIF")
+System_Ext(nn, "NN-модель партнёров", "ONNX/TensorRT")
+System_Ext(mq, "Шина событий фермы (RabbitMQ)", "AMQP")
+
+Container_Boundary(va, "Сервис видеоаналитики (ферм-агент)") {
+    Component(fg, "FrameGrabber", "C++ / Go", "Приём и декодирование кадров с камер (RTSP/ONVIF), дневная и ночная/ИК съёмка")
+    Component(pre, "Preprocessor", "Python", "Нормализация кадров, адаптация к освещению, сжатие")
+    Component(det, "Detector", "Python (ONNX/TensorRT)", "Инференс NN-модели на GPU/NPU: детекция объектов")
+    Component(trk, "Tracker", "Python", "Трекинг особей между кадрами")
+    Component(inc, "IncidentDetector", "Python", "Детекция драк, задавливания, болезней, гибели, беспокойства")
+    Component(lc, "LivestockCounter", "Python", "Пересчёт поголовья по видео")
+    Component(ap, "AlertPublisher", "Go", "Формирование и публикация тревог (не более 5 с)")
+    Component(ep, "EventPublisher", "Go", "Публикация событий в шину фермы для синхронизации")
+}
+
+Rel(cameras, fg, "Видеопотоки", "RTSP/ONVIF")
+Rel(nn, det, "Модели", "ONNX / TensorRT")
+Rel(fg, pre, "Кадры", "in-memory")
+Rel(pre, det, "Нормализованные кадры", "in-memory")
+Rel(det, trk, "Детекции объектов", "in-memory")
+Rel(trk, inc, "Треки объектов", "in-memory")
+Rel(det, lc, "Детекции (счёт)", "in-memory")
+Rel(inc, ap, "Инциденты", "события")
+Rel(ap, operator, "Оповещение (≤5 с)", "SMS / Push / сигнализация")
+Rel(inc, ep, "Инциденты", "события")
+Rel(lc, ep, "Данные поголовья", "события")
+Rel(ep, mq, "Публикация событий", "AMQP")
+
+@enduml

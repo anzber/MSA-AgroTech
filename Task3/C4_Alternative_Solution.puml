@@ -1,0 +1,47 @@
+@startuml C4_Alternative_Solution
+title Диаграмма кода (C4) — компонент «пользовательский алгоритм» бортовой аналитики камеры\nАльтернатива (умные камеры с бортовой аналитикой)
+
+interface NNModel {
+  + infer(frame: Frame): List<Detection>
+}
+
+class Detector {
+  - model: NNModel
+  + detect(frame: Frame): List<Detection>
+}
+
+class Counter {
+  + count(detections: List<Detection>): int
+}
+
+interface BehaviorDetector {
+  + detect(detections: List<Detection>, frame: Frame): List<BehaviorEvent>
+}
+
+class CrowdingDetector
+class IntrusionDetector
+class LineCrossDetector
+
+class BehaviorEvent {
+  + type: EventType
+  + timestamp: DateTime
+  + zone: Zone
+}
+
+class AlertPublisher {
+  + signal(local: boolean): void
+  + publish(event: BehaviorEvent): void
+}
+
+CrowdingDetector ..|> BehaviorDetector
+IntrusionDetector ..|> BehaviorDetector
+LineCrossDetector ..|> BehaviorDetector
+
+Detector --> NNModel
+BehaviorDetector --> Detector
+BehaviorDetector ..> BehaviorEvent
+Counter --> Detector
+AlertPublisher --> BehaviorDetector
+AlertPublisher ..> BehaviorEvent
+
+@enduml

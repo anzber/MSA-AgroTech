@@ -1,0 +1,116 @@
+@startuml C2_ToBe_SaaS
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+scale max 4096 width
+skinparam defaultFontSize 13
+skinparam maxMessageSize 220
+
+title Диаграмма контейнеров (C2) — финальный вариант To-Be SaaS-платформы MSA-AgroTech
+
+' ==== Действующие лица ====
+Person(client_admin, "Администратор клиента", "Управление аккаунтом, тарифом")
+Person(client_dev, "Разработчик клиента", "Интеграция по API")
+Person(operator, "Оператор фермы клиента", "Работа на ферме")
+Person(saas_admin, "Администратор SaaS", "Эксплуатация и тарифы")
+
+' ==== Внешние системы ====
+System_Ext(pay, "Платёжные системы (РФ)", "ЮKassa / СБП / CloudPayments")
+System_Ext(client_sys, "Системы клиентов", "ERP, BI клиентов")
+System_Ext(existing, "Сервисы оператора платформы", "Веб-портал, BI, ClickHouse/MinIO, Kafka")
+System_Ext(nn, "NN-модель партнёров", "ONNX/TensorRT")
+System_Ext(cameras, "Камеры (на фермах клиентов)", "RTSP/ONVIF, ночная съёмка")
+System_Ext(feeder, "Кормушки / поилки", "Команды кормления и поения")
+System_Ext(water, "Датчики фильтрации воды", "Телеметрия состояния фильтров")
+System_Ext(notify, "Каналы оповещения", "SMS / Push / Telegram + локальная проводная сигнализация")
+
+' ==== Центральная SaaS-платформа ====
+System_Boundary(central_b, "Мультитенантный центральный сервер (облако)") {
+    Container(api, "API Gateway / Auth", "Keycloak (OAuth2/OIDC, RBAC)", "Аутентификация, роли, определение тенанта по токену/API-ключу")
+    Container(tenant, "Сервис управления тенантами", "Go", "Онбординг клиентов, реестр тенантов, тарифные планы, привязка ферм/агентов")
+    Container(billing, "Сервис биллинга", "Python", "Расчёт потребления, счета, подписки, списания, лимиты тарифов")
+    Container(payint, "Интеграция с платёжными системами", "Go", "Приём платежей, рекуррентные списания, возвраты (ЮKassa/СБП/CloudPayments)")
+    Container(usage, "Сервис метрик использования", "Python", "Сбор метрик потребления для аналитики и биллинга")
+    Container(pubapi, "Публичный API клиентов", "Go", "REST/GraphQL для интеграции с системами клиентов, вебхуки, API-ключи")
+    Container(devportal, "Dev-портал", "React", "Документация (OpenAPI), песочница, ключи, примеры")
+    Container(sync, "Сервис синхронизации", "Go", "Приём событий от агентов клиентов, доставка конфигураций и NN-моделей")
+    Container(metrics, "Сервис метрик", "Python", "Базовые и собственные метрики (в контексте тенанта)")
+    Container(notif, "Сервис оповещений", "Go", "Маршрутизация оповещений клиентам")
+    Container(forecast, "Сервис прогнозирования кормов", "Python + ML", "Прогноз расхода кормов")
+    Container(registry, "Реестр ферм и конфигураций", "Go", "Фермы/агенты всех клиентов (с учётом тенанта)")
+    Container(agg, "Сервис агрегации данных", "Go", "Публикация в Kafka, загрузка в ClickHouse/MinIO")
+    ContainerDb(central_db, "Центральная БД", "PostgreSQL", "Выбранный вариант изоляции: отдельная БД/схема на тенанта (см. C2 изоляции)")
+    ContainerDb(billing_db, "БД биллинга", "PostgreSQL", "Тарифы, счета, подписки (общий для тенантов)")
+}
+
+' ==== Ферм-агент клиента ====
+System_Boundary(agent_b, "Ферм-агент (на ферме клиента)") {
+    Container(orch, "Edge-оркестратор / локальный API", "Go", "Координация сервисов, локальный REST API, ответы на запросы центра")
+    Container(sync_agent, "Сервис синхронизации агента", "Go", "Доставка событий в центр (store-and-forward), дедупликация; приём конфигураций и NN-моделей")
+    Container(va, "Сервис видеоаналитики", "Python + ONNX/TensorRT", "Инференс на GPU/NPU: драки, задавливание, болезни, гибель; реакция в мс")
+    Container(cc, "Коннектор камер", "C++ / Go", "RTSP/ONVIF, разные производители, дневная и ночная съёмка")
+    Container(fd, "Контроллер кормушек и поилок", "Go", "Адаптеры кормушек/поилок разных производителей, команды кормления")
+    Container(wf, "Монитор фильтрации воды", "Python", "Телеметрия датчиков, локальный анализ отклонений")
+    Container(lc, "Сервис пересчёта поголовья", "Python", "Пересчёт количества животных по видео")
+    Container(mq, "Шина событий фермы (RabbitMQ)", "RabbitMQ", "Офлайн-буферизация, store-and-forward, обмен с устройствами")
+    Container(alert, "Локальные оповещения", "Go", "Оповещение на месте (SMS/Push/сигнализация) без интернета")
+    ContainerDb(agent_db, "Локальная БД", "PostgreSQL", "Дедупликация, история для локального API, конфигурации (буферизацию при офлайне дают persistent-очереди RabbitMQ)")
+}
+
+' ==== Связи с действующими лицами ====
+Rel(client_admin, api, "Панель самообслуживания", "REST")
+Rel(client_dev, devportal, "Документация и ключи", "HTTPS")
+Rel(operator, orch, "Работа на ферме", "мобильное приложение")
+
+' ==== Центр — внешние системы ====
+Rel(payint, pay, "Платежи и подписки", "API")
+Rel(pubapi, client_sys, "Метрики и события клиентам", "REST / вебхуки")
+Rel(agg, existing, "События и телеметрия", "Kafka / ETL")
+Rel(metrics, existing, "Метрики в BI", "ODBC / API")
+Rel(api, existing, "Веб-портал/приложения", "REST")
+
+' ==== Агент — оборудование и внешние системы ====
+Rel(cc, cameras, "RTSP/ONVIF")
+Rel(va, nn, "Инференс на edge", "ONNX / TensorRT")
+Rel(fd, feeder, "Команды управления")
+Rel(wf, water, "Телеметрия")
+Rel(notif, notify, "Маршрутизация оповещений клиентам", "SMS / Push / Telegram")
+Rel(alert, notify, "Локальные оповещения на ферме", "SMS / Push / проводная сигнализация")
+
+' ==== Синхронизация центр — агент ====
+Rel(sync, sync_agent, "События наверх, конфигурации и NN-модели вниз (до 10 мин)", "интернет / 4G-LTE / провод / спутник")
+Rel(sync, orch, "REST-запросы статусов и конфигурации по требованию", "REST")
+
+' ==== Внутренние связи центра ====
+Rel(api, tenant, "Авторизация тенанта")
+Rel(api, pubapi, "Маршрутизация")
+Rel(tenant, billing, "Тариф клиента")
+Rel(billing, usage, "Метрики потребления")
+Rel(billing, payint, "Списания и счета")
+Rel(api, registry, "Управление реестром ферм", "REST")
+Rel(registry, central_db, "Реестры ферм и агентов", "SQL")
+Rel(registry, sync, "Конфигурации для доставки агентам", "API")
+Rel(sync, agg, "События и телеметрия для агрегации", "API / очередь")
+Rel(forecast, central_db, "Поголовье и рационы", "SQL")
+Rel(sync, central_db, "События", "SQL")
+Rel(agg, central_db, "Чтение", "SQL")
+Rel(metrics, central_db, "Чтение", "SQL")
+Rel(tenant, central_db, "Реестры", "SQL")
+Rel(billing, billing_db, "Тарифы/счета", "SQL")
+
+' ==== Внутренние связи агента ====
+Rel(cc, va, "Видеопотоки на анализ")
+Rel(va, alert, "Тревоги в реальном времени (до 5 с)")
+Rel(va, lc, "Данные для пересчёта поголовья")
+Rel(va, mq, "События видеоаналитики (инциденты)", "AMQP")
+Rel(lc, mq, "Данные пересчёта поголовья", "AMQP")
+Rel(orch, va, "Запуск/конфигурация инференса")
+Rel(orch, fd, "Команды кормления")
+Rel(orch, wf, "Конфигурация датчиков")
+Rel(fd, mq, "События кормления", "AMQP")
+Rel(wf, mq, "Телеметрия фильтрации", "AMQP")
+Rel(orch, mq, "События на буферизацию")
+Rel(mq, sync_agent, "Чтение событий для доставки в центр", "AMQP")
+Rel(sync_agent, agent_db, "Дедупликация, история доставки", "SQL")
+Rel(orch, agent_db, "Конфигурации и статусы", "SQL")
+
+@enduml

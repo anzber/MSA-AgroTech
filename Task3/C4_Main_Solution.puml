@@ -1,0 +1,47 @@
+@startuml C4_Main_Solution
+title Диаграмма кода (C4) — компонент «IncidentDetector»\nОсновное решение (ферм-агент)
+
+interface NNModel {
+  + infer(frame: Frame): List<Detection>
+}
+
+class Detector {
+  - model: NNModel
+  + detect(frame: Frame): List<Detection>
+}
+
+class Tracker {
+  + track(detections: List<Detection>): List<Track>
+}
+
+interface IncidentDetector {
+  + detect(tracks: List<Track>, frame: Frame): List<Incident>
+}
+
+class FightDetector
+class CrushingDetector
+class HealthDetector
+
+class Incident {
+  + type: IncidentType
+  + timestamp: DateTime
+  + severity: Severity
+  + track: Track
+}
+
+class AlertPublisher {
+  + publish(incident: Incident): void
+}
+
+FightDetector ..|> IncidentDetector
+CrushingDetector ..|> IncidentDetector
+HealthDetector ..|> IncidentDetector
+
+Detector --> NNModel
+Detector --> Tracker
+IncidentDetector --> Detector
+IncidentDetector ..> Incident
+AlertPublisher --> IncidentDetector
+AlertPublisher ..> Incident
+
+@enduml

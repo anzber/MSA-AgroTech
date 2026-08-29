@@ -1,0 +1,27 @@
+@startuml C3_Isolation_Schema
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title C3 — Вариант изоляции 1 (схемы БД): компоненты хранилища и слоя доступа
+
+ContainerDb(central_db, "Общая БД", "PostgreSQL", "Один инстанс, одна БД; схема на тенанта")
+
+' ==== Компоненты внутри БД ====
+Component(schemaA, "Схема тенанта A", "schema_A", "Таблицы клиента A (фермы, метрики, события)")
+Component(schemaB, "Схема тенанта B", "schema_B", "Таблицы клиента B (фермы, метрики, события)")
+Component(shared, "Служебная схема", "schema_public", "Реестр тенантов, каталоги, служебные справочники")
+
+' ==== Слой доступа (компонент сервисов) ====
+Container(services, "Мультитенантные сервисы", "Go / Python", "Единый инстанс приложений") {
+    Component(tenantctx, "Контекст тенанта", "Промежуточное ПО", "Определение tenant_id по токену/API-ключу для каждого запроса")
+    Component(sqlbuilder, "Построитель запросов", "ORM", "Автоматическая фильтрация по search_path = schema_<tenant>")
+    Component(migrator, "Миграции схем", "Flyway", "Применение DDL ко всем схемам тенантов")
+}
+
+Rel(tenantctx, sqlbuilder, "Передаёт tenant_id")
+Rel(sqlbuilder, central_db, "SQL (search_path → схема тенанта)")
+Rel(migrator, central_db, "DDL по всем схемам")
+Rel(sqlbuilder, schemaA, "Данные тенанта A")
+Rel(sqlbuilder, schemaB, "Данные тенанта B")
+Rel(shared, central_db, "Служебные данные")
+
+@enduml
