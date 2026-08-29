@@ -1,0 +1,32 @@
+@startuml C3_Isolation_Database
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title C3 — Вариант изоляции 2 (отдельные БД): компоненты слоя доступа и хранилища
+
+ContainerDb(server, "Сервер БД", "PostgreSQL", "Общий инстанс СУБД, отдельная БД на тенанта")
+
+Component(dbA, "БД тенанта A", "db_agrotech_a", "Все таблицы клиента A")
+Component(dbB, "БД тенанта B", "db_agrotech_b", "Все таблицы клиента B")
+Component(shared, "Служебная БД", "db_platform", "Реестр тенантов, каталоги, биллинг")
+
+Container(services, "Мультитенантные сервисы", "Go / Python", "Единый инстанс приложений") {
+    Component(tenantctx, "Контекст тенанта", "Промежуточное ПО", "Определение tenant_id по токену/API-ключу")
+    Component(pool, "Менеджер подключений", "Пулы", "Отдельный пул подключений на БД тенанта (подписи пользователей БД)")
+    Component(router, "Маршрутизатор БД", "Компонент доступа", "Выбор БД по tenant_id")
+    Component(provisioner, "Провижненинг БД", "Компонент онбординга", "Создание/удаление БД тенанта, пользователей")
+    Component(migrator, "Миграции БД", "Flyway", "Применение DDL к БД тенантов")
+    Component(backup, "Бэкап на тенанта", "Компонент", "Резервное копирование БД клиента независимо")
+}
+
+Rel(tenantctx, router, "Передаёт tenant_id")
+Rel(router, pool, "Запрашивает пул")
+Rel(pool, dbA, "Подключение", "db_agrotech_a")
+Rel(pool, dbB, "Подключение", "db_agrotech_b")
+Rel(provisioner, server, "Создание БД/пользователей")
+Rel(migrator, dbA, "DDL")
+Rel(migrator, dbB, "DDL")
+Rel(backup, dbA, "Резервное копирование")
+Rel(backup, dbB, "Резервное копирование")
+Rel(shared, server, "Служебные данные")
+
+@enduml

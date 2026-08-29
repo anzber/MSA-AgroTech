@@ -1,0 +1,44 @@
+@startuml C2_Integration_Example
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title C2 — Пример интеграции: компания «АгроТех Х» как клиент SaaS-платформы (со своими фермами)
+
+' ==== Клиент: АгроТех Х ====
+Person(agro_admin, "Администратор АгроТех Х", "Управляет аккаунтом, тарифом, фермами")
+Person(agro_operator, "Оператор АгроТех Х", "Работа на фермах компании")
+
+System_Ext(agro_erp, "ERP 1С:Агро (АгроТех Х)", "Учёт кормов, закупки")
+System_Ext(agro_bi, "BI (АгроТех Х)", "Отчёты и метрики")
+System_Ext(agro_web, "Веб-портал (АгроТех Х)", "React — переиспользуемый фронтенд")
+
+' ==== Фермы клиента ====
+System_Boundary(agro_farms, "Фермы АгроТех Х (клиент)") {
+    Container(agent1, "Ферм-агент (ферма №1)", "Go / Python", "Видеоаналитика, управление кормлением, офлайн-режим")
+    Container(agent2, "Ферм-агент (ферма №2)", "Go / Python", "Видеоаналитика, управление кормлением, офлайн-режим")
+}
+
+' ==== SaaS-платформа ====
+System_Boundary(saas, "MSA-AgroTech — SaaS-платформа (мультитенантная)") {
+    Container(api, "API Gateway / Auth", "Keycloak", "Определение тенанта «АгроТех Х» по токену")
+    Container(tenant, "Сервис управления тенантами", "Go", "Тенант «АгроТех Х»: фермы, тариф, конфигурации")
+    Container(pubapi, "Публичный API", "Go", "REST/GraphQL для систем клиента")
+    Container(sync, "Сервис синхронизации", "Go", "События от ферм-агентов клиента")
+    Container(metrics, "Сервис метрик", "Python", "Метрики тенанта")
+    ContainerDb(tenant_db, "БД тенанта «АгроТех Х»", "PostgreSQL", "Данные клиента (отдельная БД на тенанта)")
+}
+
+Rel(agro_admin, api, "Панель самообслуживания", "REST")
+Rel(agro_operator, agent1, "Работа на ферме", "мобильное приложение")
+Rel(agro_operator, agent2, "Работа на ферме", "мобильное приложение")
+
+Rel(agent1, sync, "Синхронизация (≤10 мин)", "интернет / 4G-LTE / провод")
+Rel(agent2, sync, "Синхронизация (≤10 мин)", "интернет / 4G-LTE / провод")
+
+Rel(pubapi, agro_erp, "Метрики и события", "REST / вебхуки")
+Rel(pubapi, agro_bi, "Метрики", "API")
+Rel(api, agro_web, "Веб-интерфейс", "REST")
+Rel(tenant, tenant_db, "Реестры ферм", "SQL")
+Rel(sync, tenant_db, "События", "SQL")
+Rel(metrics, tenant_db, "Чтение", "SQL")
+
+@enduml

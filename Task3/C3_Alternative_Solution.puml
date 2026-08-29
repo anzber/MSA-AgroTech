@@ -1,0 +1,32 @@
+@startuml C3_Alternative_Solution
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Компонентная диаграмма (C3) — «Бортовая видеоаналитика» умной камеры\nАльтернатива (умные камеры с бортовой аналитикой + ферм-агент на базе Node-RED)
+
+Person(operator, "Оператор фермы", "Получает оповещения на месте")
+System_Ext(nn, "NN-модель партнёров", "ONNX (при совместимости с платформой камер)")
+System_Ext(agent, "Ферм-агент (Node-RED)", "Сбор событий бортовой аналитики и метаданных")
+
+Container_Boundary(cam, "Умная камера с бортовой аналитикой (edge AI)") {
+    Component(cap, "Sensor/FrameCapture", "C++ / Go", "Захват кадров, дневная и ночная (ИК) съёмка, декодирование")
+    Component(pre, "Preprocessor", "C++", "Нормализация кадров, адаптация к освещению, сжатие")
+    Component(det, "Detector", "Edge AI (ONNX)", "Инференс на борту: детекция объектов, классификация движущихся объектов")
+    Component(cnt, "Counter", "Edge AI", "Подсчёт в линии и в области (пересчёт поголовья)")
+    Component(face, "FaceDetector", "Edge AI", "Детекция/захват лиц")
+    Component(alg, "Пользовательский алгоритм (приложение на открытой платформе)", "C++ / Python", "Кастомные сценарии: простые поведенческие события, скопления в области")
+    Component(ap, "AlertPublisher", "встроенная сигнализация", "Светозвуковая сигнализация, HTTP-события")
+    Component(ep, "EventPublisher", "HTTP", "Публикация событий и метаданных в ферм-агент Node-RED")
+}
+
+Rel(cap, pre, "Кадры", "in-memory")
+Rel(pre, det, "Нормализованные кадры", "in-memory")
+Rel(det, cnt, "Детекции (счёт)", "in-memory")
+Rel(det, face, "Детекции лиц", "in-memory")
+Rel(det, alg, "Детекции объектов", "in-memory")
+Rel(cnt, ep, "Данные подсчёта", "события")
+Rel(alg, ap, "Поведенческие события", "события")
+Rel(ap, operator, "Светозвуковая сигнализация", "встроенная")
+Rel(ep, agent, "События и метаданные", "HTTP")
+Rel(nn, det, "Опциональные модели партнёров", "ONNX (при совместимости)")
+
+@enduml

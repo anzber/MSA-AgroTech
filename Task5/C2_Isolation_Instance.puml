@@ -1,0 +1,26 @@
+@startuml C2_Isolation_Instance
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title C2 — Вариант изоляции 3: на уровне инстансов (отдельный инстанс приложений и БД на тенанта)
+
+' ==== Тенанты (клиенты) ====
+System_Ext(agentA, "Ферм-агенты клиента A", "Синхронизация с инстансом тенанта A")
+System_Ext(agentB, "Ферм-агенты клиента B", "Синхронизация с инстансом тенанта B")
+
+' ==== Инстанс тенанта A ====
+System_Boundary(instA, "Инстанс клиента A") {
+    Container(appA, "Сервисы тенанта A", "Go / Python", "Изолированное развёртывание приложений")
+    ContainerDb(dbA, "БД тенанта A", "PostgreSQL", "Собственный инстанс БД")
+}
+Rel(agentA, appA, "Синхронизация", "tenant=A")
+Rel(appA, dbA, "SQL")
+
+' ==== Инстанс тенанта B ====
+System_Boundary(instB, "Инстанс клиента B") {
+    Container(appB, "Сервисы тенанта B", "Go / Python", "Изолированное развёртывание приложений")
+    ContainerDb(dbB, "БД тенанта B", "PostgreSQL", "Собственный инстанс БД")
+}
+Rel(agentB, appB, "Синхронизация", "tenant=B")
+Rel(appB, dbB, "SQL")
+
+@enduml
